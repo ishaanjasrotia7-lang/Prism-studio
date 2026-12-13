@@ -26,6 +26,7 @@ jobs:
           PROJECT_DIR="$(dirname "$WRAPPER")"
           cat prism-ltx-patch/part-*.b64 | base64 --decode | gzip --decompress > /tmp/prism-ltx-update.patch
           (cd "$PROJECT_DIR" && patch --batch --forward -p1 < /tmp/prism-ltx-update.patch)
+          (cd "$PROJECT_DIR" && patch --batch --forward -p1 < "$GITHUB_WORKSPACE/prism-ltx-patch/runtime-cleanup.patch")
           node --check "$PROJECT_DIR/app/src/main/assets/app.js"
           python3 - "$PROJECT_DIR/app/src/main/assets/index.html" "$PROJECT_DIR/app/src/main/assets/app.js" <<'PY'
           import re, sys
