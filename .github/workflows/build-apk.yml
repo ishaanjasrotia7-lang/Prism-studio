@@ -20,6 +20,13 @@ jobs:
           mkdir extracted
           unzip -q *.zip -d extracted
 
+      - name: Upload extracted Android source
+        uses: actions/upload-artifact@v4
+        with:
+          name: Prism-Studio-Android-Source
+          path: extracted/
+          if-no-files-found: error
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
