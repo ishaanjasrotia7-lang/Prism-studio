@@ -1,0 +1,20 @@
+--- a/app/src/main/assets/app.js
++++ b/app/src/main/assets/app.js
+@@ -741,6 +741,5 @@
+     window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+   }
+   setMode('image');
+-  refreshPollinationsConnectionStatus();
+   refreshGallery();
+ })();
+--- a/app/src/main/java/com/prismstudio/app/MainActivity.java
++++ b/app/src/main/java/com/prismstudio/app/MainActivity.java
+@@ -233,7 +233,7 @@
+         }
+ 
+         @JavascriptInterface
+-        public String appVersion() { return "1.0.0"; }
++        public String appVersion() { return "1.2.0"; }
+     }
+ 
+     private String cleanFilename(String requestedName, String mime) {
