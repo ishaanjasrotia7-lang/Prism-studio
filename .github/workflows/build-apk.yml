@@ -15,7 +15,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract Android project and apply Prism AI-video update
+      - name: Extract Android project and apply quality-preserving updates
         shell: bash
         run: |
           set -euo pipefail
@@ -24,15 +24,23 @@ jobs:
           WRAPPER="$(find extracted -name gradlew -type f | head -1)"
           test -n "$WRAPPER"
           PROJECT_DIR="$(dirname "$WRAPPER")"
+
           cat prism-ltx-patch/part-*.b64 | base64 --decode | gzip --decompress > /tmp/prism-ltx-update.patch
           (cd "$PROJECT_DIR" && patch --batch --forward -p1 < /tmp/prism-ltx-update.patch)
           (cd "$PROJECT_DIR" && patch --batch --forward -p1 < "$GITHUB_WORKSPACE/prism-ltx-patch/runtime-cleanup.patch")
+
           base64 --decode prism-quality-patch/quality-1.3.patch.gz.b64 | gzip --decompress > /tmp/prism-quality-update.patch
           (cd "$PROJECT_DIR" && patch --batch --forward -p1 < /tmp/prism-quality-update.patch)
+
+          cat prism-voice-patch/part-*.b64 | base64 --decode | gzip --decompress > /tmp/prism-voice-update.patch
+          (cd "$PROJECT_DIR" && patch --batch --forward -p1 < /tmp/prism-voice-update.patch)
+
           node --check "$PROJECT_DIR/app/src/main/assets/app.js"
-          python3 - "$PROJECT_DIR/app/src/main/assets/index.html" "$PROJECT_DIR/app/src/main/assets/app.js" <<'PY'
+          python3 - "$PROJECT_DIR/app/src/main/assets/index.html" "$PROJECT_DIR/app/src/main/assets/app.js" "$PROJECT_DIR/app/src/main/java/com/prismstudio/app/MainActivity.java" "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
           import re, sys
           from html.parser import HTMLParser
+          from pathlib import Path
+
           class Ids(HTMLParser):
               def __init__(self):
                   super().__init__()
@@ -41,28 +49,48 @@ jobs:
                   for key,value in attrs:
                       if key == "id" and value:
                           self.ids.append(value)
+
+          html=Path(sys.argv[1]).read_text(encoding="utf-8")
+          js=Path(sys.argv[2]).read_text(encoding="utf-8")
+          java=Path(sys.argv[3]).read_text(encoding="utf-8")
+          gradle=Path(sys.argv[4]).read_text(encoding="utf-8")
+
           parser=Ids()
-          parser.feed(open(sys.argv[1], encoding="utf-8").read())
+          parser.feed(html)
           ids=parser.ids
           duplicates=sorted({x for x in ids if ids.count(x)>1})
           if duplicates:
               raise SystemExit("Duplicate HTML IDs: "+", ".join(duplicates))
-          js=open(sys.argv[2], encoding="utf-8").read()
+
           missing=sorted(set(re.findall(r"\$\(['\"]([^'\"]+)['\"]\)", js))-set(ids))
           if missing:
               raise SystemExit("JavaScript references missing HTML IDs: "+", ".join(missing))
-          required=["runAiVideoGeneration", "requestLtxVideo", "verifyFiveSecondMp4", "runImageGeneration", "requestFluxImage", "verifyGeneratedImage"]
-          absent=[x for x in required if x not in js]
+
+          required_js=[
+              "runAiVideoGeneration", "requestLtxVideo", "verifyFiveSecondMp4",
+              "runImageGeneration", "requestFluxImage", "verifyGeneratedImage",
+              "saveAnimeCharacter", "generateAnimeVoiceBtn", "exportAnimeScriptBtn"
+          ]
+          absent=[x for x in required_js if x not in js]
           if absent:
-              raise SystemExit("Missing AI-video functions: "+", ".join(absent))
-          print(f"Static UI validation passed: {len(ids)} unique IDs; required image and AI-video functions found.")
+              raise SystemExit("Missing required UI functions/controls: "+", ".join(absent))
+
+          required_java=["openAnimeVoiceStudio", "updateVoiceExportMetadata", "saveVoiceWavBase64", "VOICE_STUDIO_HOST"]
+          absent=[x for x in required_java if x not in java]
+          if absent:
+              raise SystemExit("Missing native voice bridge methods: "+", ".join(absent))
+
+          if 'versionCode = 8' not in gradle or 'versionName = "1.5.0"' not in gradle:
+              raise SystemExit("Unexpected app version; expected Prism 1.5.0 / versionCode 8")
+
+          print(f"Static validation passed: {len(ids)} unique HTML IDs; all JS references resolve; image, video, voice and WAV-export checks passed.")
           PY
           echo "$PROJECT_DIR" > extracted/project-dir.txt
 
       - name: Upload patched Android source
         uses: actions/upload-artifact@v4
         with:
-          name: Prism-Studio-Android-Source
+          name: Prism-Studio-1.5.0-Source
           path: extracted/
           if-no-files-found: error
 
@@ -98,6 +126,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Prism-Studio-APK
+          name: Prism-Studio-1.5.0-APK
           path: extracted/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
