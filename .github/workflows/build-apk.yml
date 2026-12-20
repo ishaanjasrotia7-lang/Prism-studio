@@ -39,7 +39,7 @@ jobs:
           (cd "$PROJECT_DIR" && patch --batch --forward -p1 < /tmp/prism-voice-quality-1.6.patch)
 
           node --check "$PROJECT_DIR/app/src/main/assets/app.js"
-          python3 - "$PROJECT_DIR/app/src/main/assets/index.html" "$PROJECT_DIR/app/src/main/assets/app.js" "$PROJECT_DIR/app/src/main/java/com/prismstudio/app/MainActivity.java" "$PROJECT_DIR/app/build.gradle.kts" <<'PY'
+          python3 - "$PROJECT_DIR/app/src/main/assets/index.html" "$PROJECT_DIR/app/src/main/assets/app.js" "$PROJECT_DIR/app/src/main/java/com/prismstudio/app/MainActivity.java" "$PROJECT_DIR/app/build.gradle.kts" "$PROJECT_DIR/VOICE_QUALITY_TEST_PLAN.md" <<'PY'
           import re, sys
           from html.parser import HTMLParser
           from pathlib import Path
@@ -91,7 +91,7 @@ jobs:
           if 'versionCode = 9' not in gradle or 'versionName = "1.6.0"' not in gradle:
               raise SystemExit("Unexpected app version; expected Prism 1.6.0 / versionCode 9")
 
-          test_plan=Path("VOICE_QUALITY_TEST_PLAN.md")
+          test_plan=Path(sys.argv[5])
           if not test_plan.exists():
               raise SystemExit("Missing Hindi anime voice quality test plan")
 
